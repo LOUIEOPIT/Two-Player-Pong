@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Two Player Pong - Stylish Design</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap');
+
+  body {
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: #eee;
+    font-family: 'Orbitron', monospace, sans-serif;
+    text-align: center;
+    margin: 0;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  h1 {
+    margin: 20px 0 10px;
+    font-size: 3rem;
+    color: #00ffe7;
+    text-shadow: 0 0 10px #00ffe7;
+  }
+
+  canvas {
+    background: #111;
+    display: block;
+    margin: 0 auto;
+    border-radius: 15px;
+    box-shadow: 0 0 20px #00ffe7aa;
+    border: 2px solid #00ffe7;
+  }
+
+  #scoreboard {
+    margin-top: 15px;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    color: #00ffe7;
+    text-shadow: 0 0 6px #00ffe7bb;
+  }
+
+  #winner {
+    margin-top: 25px;
+    font-size: 2.8rem;
+    color: #ff3e3e;
+    text-shadow: 0 0 15px #ff3e3eaa;
+  }
+</style>
+</head>
+<body>
+
+<h1>Two Player Pong</h1>
+<canvas id="pongCanvas" width="700" height="450"></canvas>
+<div id="scoreboard">Player 1: 0 | Player 2: 0</div>
+<div id="winner"></div>
+
+<script>
+  const canvas = document.getElementById('pongCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const paddleWidth = 12;
+  const paddleHeight = 90;
+  const ballRadius = 10;
+
+  // Player paddles
+  let player1Y = canvas.height / 2 - paddleHeight / 2;
+  let player2Y = canvas.height / 2 - paddleHeight / 2;
+
+  // Ball position and velocity
+  let ballX = canvas.width / 2;
+  let ballY = canvas.height / 2;
+  let ballSpeedX = 6 * (Math.random() > 0.5 ? 1 : -1);
+  let ballSpeedY = 4 * (Math.random() > 0.5 ? 1 : -1);
+
+  let player1Score = 0;
+  let player2Score = 0;
+
+  const winningScore = 7;
+
+  // Control states
+  let wPressed = false;
+  let sPressed = false;
+  let upPressed = false;
+  let downPressed = false;
+
+  // Draw glowing rectangle (paddle)
+  function drawPaddle(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+    ctx.fillRect(x, y, w, h);
+    ctx.shadowBlur = 0;
+  }
+
+  // Draw glowing ball
+  function drawBall(x, y, r, color) {
+    const gradient = ctx.createRadialGradient(x, y, r / 2, x, y, r);
+    gradient.addColorStop(0, '#ffffff');
+    gradient.addColorStop(1, color);
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Draw net with glowing dashed line
+  function drawNet() {
+    ctx.strokeStyle = '#00ffe7';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([15, 20]);
+    ctx.shadowColor = '#00ffe7';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+  }
+
+  function resetBall() {
+    ballX = canvas.width / 2;
+    ballY = canvas.height / 2;
+    ballSpeedX = 6 * (Math.random() > 0.5 ? 1 : -1);
+    ballSpeedY = 4 * (Math.random() > 0.5 ? 1 : -1);
+  }
+
+  function update() {
+    if (player1Score >= winningScore || player2Score >= winningScore) {
+      document.getElementById('winner').textContent =
+        player1Score >= winningScore ? "Player 1 Wins! 🏆" : "Player 2 Wins! 🏆";
+      return; // stop game
+    }
+
+    // Move Player 1 paddle
+    if (wPressed && player1Y > 0) {
+      player1Y -= 8;
+    }
+    if (sPressed && player1Y < canvas.height - paddleHeight) {
+      player1Y += 8;
+    }
+
+    // Move Player 2 paddle
+    if (upPressed && player2Y > 0) {
+      player2Y -= 8;
+    }
+    if (downPressed && player2Y < canvas.height - paddleHeight) {
+      player2Y += 8;
+    }
+
+    // Move ball
+    ballX += ballSpeedX;
+    ballY += ballSpeedY;
+
+    // Ball collision with top and bottom
+    if (ballY + ballRadius > canvas.height || ballY - ballRadius < 0) {
+      ballSpeedY = -ballSpeedY;
+    }
+
+    // Ball collision with Player 1 paddle
+    if (
+      ballX - ballRadius < paddleWidth &&
+      ballY > player1Y &&
+      ballY < player1Y + paddleHeight
+    ) {
+      ballSpeedX = -ballSpeedX;
+      let deltaY = ballY - (player1Y + paddleHeight / 2);
+      ballSpeedY = deltaY * 0.35;
+    }
+
+    // Ball collision with Player 2 paddle
+    if (
+      ballX + ballRadius > canvas.width - paddleWidth &&
+      ballY > player2Y &&
+      ballY < player2Y + paddleHeight
+    ) {
+      ballSpeedX = -ballSpeedX;
+      let deltaY = ballY - (player2Y + paddleHeight / 2);
+      ballSpeedY = deltaY * 0.35;
+    }
+
+    // Check for score
+    if (ballX < 0) {
+      player2Score++;
+      updateScore();
+      resetBall();
+    } else if (ballX > canvas.width) {
+      player1Score++;
+      updateScore();
+      resetBall();
+    }
+
+    draw();
+    requestAnimationFrame(update);
+  }
+
+  function draw() {
+    // Clear canvas with semi-transparent black for subtle trail effect
+    ctx.fillStyle = 'rgba(17,17,17,0.9)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawNet();
+
+    // Draw paddles
+    drawPaddle(0, player1Y, paddleWidth, paddleHeight, '#00ffe7');
+    drawPaddle(canvas.width - paddleWidth, player2Y, paddleWidth, paddleHeight, '#ff0055');
+
+    // Draw ball with glow effect
+    drawBall(ballX, ballY, ballRadius, '#ffffff');
+
+  }
+
+  function updateScore() {
+    document.getElementById('scoreboard').textContent = `Player 1: ${player1Score} | Player 2: ${player2Score}`;
+  }
+
+  // Controls
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'w' || e.key === 'W') wPressed = true;
+    if (e.key === 's' || e.key === 'S') sPressed = true;
+    if (e.key === 'ArrowUp') upPressed = true;
+    if (e.key === 'ArrowDown') downPressed = true;
+  });
+
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'w' || e.key === 'W') wPressed = false;
+    if (e.key === 's' || e.key === 'S') sPressed = false;
+    if (e.key === 'ArrowUp') upPressed = false;
+    if (e.key === 'ArrowDown') downPressed = false;
+  });
+
+  // Start game
+  update();
+</script>
+
+</body>
+</html>
